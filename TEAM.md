@@ -15,7 +15,7 @@ Hai phần: **environment** (task + verifier) và **dataset** (sinh → chấm �
 
 | STT | Họ và tên | MSSV | Vai |
 | --: | --------- | ---- | --- |
-|   1 | Vu Dinh Huy | 2A202603985 | Environment, Verifier, Red-team, Dataset & README |
+|   1 | Vũ Đình Huy | 2A202603985 | Environment, Verifier, Red-team, Dataset & README |
 |   2 |           |      |     |
 |   3 |           |      |     |
 
