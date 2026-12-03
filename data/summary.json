@@ -1,0 +1,47 @@
+{
+  "provider": "baseline",
+  "model": "stochastic_baseline_v1",
+  "base_seed": 42,
+  "total_generated": 120,
+  "accepted_count": 68,
+  "rejected_count": 52,
+  "pass_rate": 0.5667,
+  "per_task": {
+    "completed_spend_by_customer": {
+      "generated": 20,
+      "accepted": 12,
+      "rejected": 8
+    },
+    "zero_completed_customers": {
+      "generated": 20,
+      "accepted": 13,
+      "rejected": 7
+    },
+    "top_category_by_city": {
+      "generated": 20,
+      "accepted": 9,
+      "rejected": 11
+    },
+    "category_revenue_share": {
+      "generated": 20,
+      "accepted": 11,
+      "rejected": 9
+    },
+    "repeat_vip_buyers": {
+      "generated": 20,
+      "accepted": 8,
+      "rejected": 12
+    },
+    "above_avg_price_orders": {
+      "generated": 20,
+      "accepted": 15,
+      "rejected": 5
+    }
+  },
+  "rejection_reason_counts": {
+    "Column count mismatch": 7,
+    "Result mismatch on primary DB": 35,
+    "Failed generalization check on perturbed DB": 10
+  },
+  "reproduce_command": "python3 -m src.generate_dataset --episodes 120 --seed 42 --provider baseline"
+}

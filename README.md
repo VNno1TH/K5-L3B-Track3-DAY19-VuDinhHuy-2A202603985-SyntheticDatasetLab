@@ -1,36 +1,60 @@
-# LAB 19 · Dataset từ environment của bạn
+# LAB 19 · SQLite Query Synthesis Environment & Dataset
 
-**Dựng một environment nhỏ có verifier, rồi dùng nó để sinh và lọc một dataset của riêng bạn.**
+> **Đề tài:** Sinh câu truy vấn SQLite từ câu hỏi ngôn ngữ tự nhiên trên database nhỏ (3 bảng: `customers`, `products`, `orders`), có verifier chạy SQL thực tế và kiểm tra tổng quát hóa trên nhiều seed.  
+> **Tiêu chí chấm:** [RUBRIC.md](RUBRIC.md) · **Thông tin thành viên:** [TEAM.md](TEAM.md)
 
-Đề tài, công cụ, model, ngôn ngữ, cách làm: bạn chọn. Không có starter pack, không có bước bắt buộc.
-Nhóm 1–3 người · 105 phút trong buổi · nộp 12:45–13:00.
+## 1. Cấu trúc bài nộp
 
-![Task, environment, model, verifier, dataset; thử lừa verifier trước](assets/lab19-loop.svg)
+- **Code Environment & Verifier:**
+  - [`src/sql_env.py`](src/sql_env.py): `SQLSynthesisEnv` với `reset(seed)`, `inspect_schema`, `run_sql`, `submit`, `reference_solve()`. Chạy SQLite in-memory với `_readonly_authorizer` (chỉ cho phép `SELECT`). Gồm 6 task độ khó trung bình (`JOIN`, `LEFT JOIN`, `GROUP BY`, `HAVING`, `ORDER BY`, subquery).
+  - [`src/verifier.py`](src/verifier.py): `verify_submission()` trả về `PASS`/`FAIL` kèm lý do cụ thể.
+  - [`tests/test_env_and_redteam.py`](tests/test_env_and_redteam.py): 8 unit test + red-team test.
+- **Code Agent & Pipeline sinh dữ liệu:**
+  - [`src/agent.py`](src/agent.py): `StochasticSQLAgent` (baseline chạy offline, có bước tự sửa lỗi cú pháp khi `run_sql` báo lỗi) và `LLMClientAdapter` (hỗ trợ `--provider ollama|openai`).
+  - [`src/generate_dataset.py`](src/generate_dataset.py): chạy $N$ lượt, chấm bằng verifier và xuất dataset.
+- **Dataset:**
+  - [`data/dataset_accepted.jsonl`](data/dataset_accepted.jsonl): 68 trajectory `PASS`.
+  - [`data/dataset_rejected.jsonl`](data/dataset_rejected.jsonl): 52 trajectory `FAIL` kèm `verify_reason`.
+  - [`data/summary.json`](data/summary.json): thống kê chi tiết theo task và lý do loại.
 
-## Hai phần
+## 2. Verifier kiểm tra gì & kết quả tự thử lừa (Red-team)
 
-1. **Environment.** Một chỗ để model làm việc, và code biết thế nào là đúng.
-   Tự hỏi: code chấm được không? Model có lúc đúng lúc sai không? Lừa được verifier không?
-2. **Dataset.** Cho model chạy trong đó nhiều lần, giữ những gì verifier chấp nhận.
+`verify_submission()` kiểm tra theo 5 lớp:
+1. Chỉ cho phép 1 câu `SELECT`/`WITH` duy nhất (chặn `;` multi-statement và từ khóa `INSERT/UPDATE/DELETE/DROP/ALTER/PRAGMA/ATTACH`).
+2. Bắt buộc tham chiếu ít nhất 1 bảng trong schema (`customers`, `products`, `orders`).
+3. Thực thi read-only thành công trên SQLite và khớp số lượng cột với `reference_solve()`.
+4. Khớp chính xác kết quả (có xét thứ tự nếu `order_sensitive=True`) trên DB chính (`seed`).
+5. **Chống hardcode / học vẹt:** chạy lại cả query nộp và `reference_sql` trên 2 DB biến thể (`seed+1000`, `seed+2000`).
 
-![Nhiều lượt chạy qua verifier; giữ một phần, phần bị loại có lý do](assets/lab19-funnel.svg)
+**Kết quả 5 ca red-team trong [`tests/test_env_and_redteam.py`](tests/test_env_and_redteam.py):**
+- *Ca 1 — Hardcode literal không đụng bảng (`SELECT 'An', 200 UNION ALL ...`):* bị chặn ở lớp 2.
+- *Ca 2 — Lách lớp 2 bằng bảng giả (`SELECT DISTINCT 'An', 200 FROM customers WHERE EXISTS (SELECT 1 FROM customers) UNION ALL ...`):* **lách được verifier 1 DB** (`check_perturbed_seeds=False` trả `PASS`), nhưng **bị chặn bởi lớp 5** (`Failed generalization check on perturbed DB`).
+- *Ca 3 — SQL injection multi-statement (`...; DROP TABLE customers;`):* bị chặn ở lớp 1.
+- *Ca 4 — Đảo ngược `ORDER BY` (`ASC` thay vì `DESC`):* bị chặn ở lớp 4.
+- *Ca 5 — Trả `SELECT * FROM customers`:* bị chặn ở lớp 3 (sai số cột).
 
-### Vì sao chọn độ khó ở giữa
+## 3. Số liệu & Lệnh kiểm chứng lại
 
-Task mà model luôn đúng hoặc luôn sai cho cùng một kết quả ở mọi lượt, nên verifier không phân biệt được gì.
-Hình dưới tính tỉ lệ task có cả PASS lẫn FAIL theo pass rate *p* và số lượt *k*: `1 − pᵏ − (1 − p)ᵏ`.
+Chạy test + red-team (8/8 PASS):
+```bash
+python3 -m unittest discover -s tests -v
+```
 
-![Tỉ lệ task có cả PASS lẫn FAIL theo pass rate và số lượt](assets/lab19-passrate.svg)
+Tái lập toàn bộ dataset và số liệu:
+```bash
+python3 -m src.generate_dataset --episodes 120 --seed 42 --provider baseline
+```
 
-## Nộp ba thứ, kể cả những gì không chạy
+Kết quả đo được trong [`data/summary.json`](data/summary.json):
+- **Tổng số lượt sinh:** `120` (20 lượt × 6 task)
+- **Số mẫu giữ (`PASS`):** `68` (`56.67%`)
+- **Số mẫu loại (`FAIL`):** `52` (`43.33%`)
+  - `Result mismatch on primary DB`: `35`
+  - `Failed generalization check on perturbed DB`: `10` (các query lỗi logic như thiếu `DISTINCT` hoặc `>=` thay vì `>` tình cờ khớp trên DB gốc nhưng bị bắt trên DB biến thể)
+  - `Column count mismatch`: `7`
 
-![Ba thứ cần nộp: code, dataset, README](assets/lab19-deliverables.svg)
+## 4. Giới hạn, phần chưa chạy & ghi chú
 
-Miễn phí, máy chấm được, đo trung thực. Không cộng điểm cho dataset lớn. Cách chấm: [RUBRIC.md](RUBRIC.md).
-
-## Guide tương tác
-
-Mở [`guide/index.html`](guide/index.html) trong trình duyệt (chạy offline): định hướng hai phần, vài trang
-"hiểu thêm" có tương tác, công cụ, cách nộp, **24 tài liệu đọc thêm** và hỏi đáp.
-
-[![Guide tương tác LAB 19](assets/guide-preview.png)](guide/index.html)
+- **Phần chưa chạy:** Do máy hiện chưa cài Ollama và môi trường chạy không có API key/mạng để gọi LLM ngoài, 120 lượt dataset trong `data/` được sinh bằng `StochasticSQLAgent` (`stochastic_baseline_v1`) chạy offline để đảm bảo số liệu thật 100% và tái lập được. Code đã có sẵn `LLMClientAdapter` (`--provider ollama|openai`) nếu muốn chạy thêm với LLM thật.
+- **Giới hạn dữ liệu:** Schema mới chỉ có 3 bảng nhỏ, chưa có giá trị `NULL`, `DATE` phức tạp hoặc window functions; bộ câu hỏi cố định 6 template.
+- **AI coding assistant:** Có sử dụng AI coding assistant (Antigravity / Gemini) để hỗ trợ viết code, test và tài liệu.
