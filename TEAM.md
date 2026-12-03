@@ -1,6 +1,6 @@
 # Team
 
-LAB 19 · Dataset từ environment của bạn. Nhóm 1–3 người · 105 phút trong buổi · nộp 12:45–13:00.
+LAB 19 · Dataset từ environment của bạn. Nhóm 1–3 người (bài này làm cá nhân, 1 người) · 105 phút trong buổi · nộp 12:45–13:00.
 
 Hai phần: **environment** (task + verifier) và **dataset** (sinh → chấm → lọc). Nộp ba thứ: code, dataset, README một trang. Cách chấm: [RUBRIC.md](RUBRIC.md).
 
@@ -16,8 +16,6 @@ Hai phần: **environment** (task + verifier) và **dataset** (sinh → chấm �
 | STT | Họ và tên | MSSV | Vai |
 | --: | --------- | ---- | --- |
 |   1 | Vũ Đình Huy | 2A202603985 | Environment, Verifier, Red-team, Dataset & README |
-|   2 |           |      |     |
-|   3 |           |      |     |
 
 ## Cá nhân
 
